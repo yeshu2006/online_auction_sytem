@@ -5,6 +5,7 @@ const rateLimit = require('express-rate-limit');
 const mongoose = require('mongoose');
 
 const { corsOriginHandler } = require('./config/cors');
+const connectDB = require('./config/db');
 const authRoutes = require('./routes/authRoutes');
 const auctionRoutes = require('./routes/auctionRoutes');
 const userRoutes = require('./routes/userRoutes');
@@ -41,10 +42,20 @@ app.use('/api', apiLimiter);
 app.use(express.json({ limit: '100kb' }));
 
 // Root & Health check endpoints (supports both /health and /api/health)
-const healthCheck = (req, res) => {
+const healthCheck = async (req, res) => {
+  let dbError = null;
+  if (mongoose.connection.readyState !== 1 && process.env.NODE_ENV !== 'test') {
+    try {
+      await connectDB();
+    } catch (err) {
+      dbError = err.message;
+    }
+  }
+
   const dbReady = mongoose.connection.readyState === 1;
   res.status(dbReady ? 200 : 503).json({
     status: dbReady ? 'ok' : 'unavailable',
+    ...(dbError ? { detail: dbError } : {}),
     timestamp: new Date().toISOString(),
   });
 };
@@ -54,6 +65,19 @@ app.get('/', (req, res) => {
 });
 app.get('/health', healthCheck);
 app.get('/api/health', healthCheck);
+
+// Ensure MongoDB is connected on every API request (needed for serverless runtimes like Vercel)
+app.use('/api', async (req, res, next) => {
+  if (mongoose.connection.readyState === 1 || process.env.NODE_ENV === 'test') {
+    return next();
+  }
+  try {
+    await connectDB();
+    return next();
+  } catch (error) {
+    return next(error);
+  }
+});
 
 // Routes
 app.use('/api/auth', authRoutes);
