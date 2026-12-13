@@ -1,42 +1,64 @@
-import React from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import Navbar from './components/Navbar';
-import Home from './pages/Home';
-import { Login, Register } from './pages/Auth';
-import Dashboard from './pages/Dashboard';
-import AuctionDetails from './pages/AuctionDetails';
-import AdminPanel from './pages/AdminPanel';
-import Profile from './pages/Profile';
-import Bids from './pages/Bids';
-import InfoPage from './pages/InfoPage';
-import useAuthStore from './store/authStore';
+import ProtectedRoute from './components/ProtectedRoute';
+import HomePage from './pages/HomePage';
+import LoginPage from './pages/LoginPage';
+import RegisterPage from './pages/RegisterPage';
+import ProfilePage from './pages/ProfilePage';
+import CreateListingPage from './pages/CreateListingPage';
+import AuctionDetailPage from './pages/AuctionDetailPage';
+import DashboardPage from './pages/DashboardPage';
+import AdminPage from './pages/AdminPage';
 
-function App() {
-  const user = useAuthStore(state => state.user);
-  const token = useAuthStore(state => state.token);
-  const isAuthenticated = Boolean(user && token);
-
+export default function App() {
   return (
-    <div className="app-shell">
-      <Navbar />
-      <main className="main-content">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/dashboard" element={isAuthenticated ? <Dashboard /> : <Navigate to="/login" replace />} />
-          <Route path="/profile" element={isAuthenticated ? <Profile /> : <Navigate to="/login" replace />} />
-          <Route path="/bids" element={isAuthenticated ? <Bids /> : <Navigate to="/login" replace />} />
-          <Route path="/admin" element={isAuthenticated && user.role === 'admin' ? <AdminPanel /> : <Navigate to="/" replace />} />
-          <Route path="/auction/:id" element={<AuctionDetails />} />
-          <Route path="/help" element={<InfoPage />} />
-          <Route path="/privacy" element={<InfoPage />} />
-          <Route path="/terms" element={<InfoPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
-      </main>
-    </div>
+    <ThemeProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Navbar />
+          <Routes>
+            <Route path="/" element={<HomePage />} />
+            <Route path="/auctions/:id" element={<AuctionDetailPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route
+              path="/create-listing"
+              element={
+                <ProtectedRoute>
+                  <CreateListingPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/dashboard"
+              element={
+                <ProtectedRoute>
+                  <DashboardPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/admin"
+              element={
+                <ProtectedRoute adminOnly>
+                  <AdminPage />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/profile"
+              element={
+                <ProtectedRoute>
+                  <ProfilePage />
+                </ProtectedRoute>
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </ThemeProvider>
   );
 }
-
-export default App;

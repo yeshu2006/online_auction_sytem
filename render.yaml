@@ -11,7 +11,17 @@ services:
         value: production
       - key: MONGO_URI
         sync: false
+      - key: MONGO_DB_NAME
+        value: online_auction_system
       - key: JWT_SECRET
+        sync: false
+      - key: CLIENT_URL
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
         sync: false
 
   - type: web
@@ -22,7 +32,10 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
-        value: https://online-auction-sytem-mvb2.vercel.app
+        fromService:
+          type: web
+          name: auction-backend
+          property: host
     routes:
       - type: rewrite
         source: /*

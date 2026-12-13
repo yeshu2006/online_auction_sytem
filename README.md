@@ -1,123 +1,221 @@
-# BidAura
+# Auction System
 
-A simple collectible-auction marketplace with a React/Vite client, Express/MongoDB API, and Socket.IO auction rooms. Buyers can create accounts, save lots, submit bids, review price movement and bid history; sellers can list items; administrators can review accounts and remove listings.
+A full-stack Online Auction System built with React (Vite), Node.js, Express, Socket.IO, MongoDB Atlas, Cloudinary, and Recharts. Designed with clean MVC architecture on the backend and a minimal Light/Dark theme UI on the frontend.
 
-The interface uses a white, black, and orange palette. Prices and the profile balance are demonstration values only: the application does **not** process payments, deposits, escrow, refunds, or seller payouts.
+## Tech Stack
 
-## Features
+- **Frontend:** React (Vite), React Router, Axios, Socket.IO Client, Recharts, Plain CSS (Light & Dark themes)
+- **Backend:** Node.js, Express, Socket.IO, Mongoose (MVC structure)
+- **Database:** MongoDB Atlas (with replica-set transactions for concurrent bids)
+- **Image Uploads:** Multer (memory storage) + Cloudinary
+- **Security:** JWT, bcryptjs, Helmet, CORS, Express Rate Limit, Express Validator
+- **Testing:** Jest, Supertest
 
-- Sign-up and sign-in with bcrypt password hashing and expiring JWTs.
-- Public catalogue, auction search, lot details, and live time-left display.
-- Authenticated auction creation and seller-owned lot list.
-- Account watchlists stored in MongoDB and protected by JWT authentication.
-- Authenticated, server-validated bids with current price and bid-history persistence.
-- Socket.IO auction rooms with authenticated bid submission, acknowledgement, live broadcasts, and reconnect synchronization.
-- Price-history graph based on accepted bids.
-- Dashboard, profile, and paginated personal bid history with current leading/outbid/ended state.
-- Protected admin screens and APIs for account review and auction moderation.
+---
 
-## Requirements
+## Folder Structure
 
-- Node.js 20.19+ (or 22.12+) and npm.
-- MongoDB. A local standalone `mongod` works for single-process development. Production must use a replica-set deployment (such as MongoDB Atlas) so bid records and current auction prices can be committed in transactions.
-- A strong, unique `JWT_SECRET` kept outside source control.
-
-## Run locally
-
-1. Start MongoDB.
-2. Copy `backend/.env.example` to `backend/.env` and set your MongoDB connection string and a private JWT secret:
-
-   ```dotenv
-   MONGO_URI=mongodb://127.0.0.1:27017/auction_system
-   PORT=5000
-   JWT_SECRET=replace-with-a-long-random-secret
-   ```
-
-3. In `backend`, install dependencies and start the API:
-
-   ```sh
-   npm install
-   npm run dev
-   ```
-
-4. In a second terminal, start the frontend:
-
-   ```sh
-   cd frontend
-   npm install
-   npm run dev
-   ```
-
-The frontend defaults to `http://localhost:5000`. Set `VITE_API_URL` to the backend origin when using a different API host.
-
-On a local standalone MongoDB server, the development backend serializes bids per auction within that one server process. This compatibility mode is not suitable for multiple backend instances. Production bid processing requires MongoDB transactions and therefore a replica set.
-
-## Accounts and administration
-
-New registrations always create regular user accounts. Do not make a client-side role selector or expose a public admin-registration path. Provision an administrator through the guarded operator seed below; the admin UI and admin API both require the stored `admin` role.
-
-### Marketplace seed and production smoke test
-
-Run these commands from `backend` against the intended MongoDB database. The seed promotes or updates the configured admin account, creates a seed seller, and adds one auction and one bid in each of the nine marketplace categories. It is repeatable and requires an explicit confirmation variable:
-
-```powershell
-$env:BIDAURA_ADMIN_EMAIL = "admin@example.com"
-$env:BIDAURA_ADMIN_PASSWORD = "<set a private password>"
-$env:ALLOW_MARKETPLACE_SEED = "YES"
-npm run seed:marketplace
+```text
+online_auction_sytem/
+├── backend/
+│   ├── .env.example
+│   ├── jest.config.js
+│   ├── package.json
+│   ├── src/
+│   │   ├── app.js                  # Express app, security middleware, routes
+│   │   ├── server.js               # HTTP server, Socket.IO, auto-closer job
+│   │   ├── config/
+│   │   │   ├── db.js               # MongoDB Atlas connection
+│   │   │   └── cloudinary.js       # Cloudinary buffer upload & delete
+│   │   ├── controllers/
+│   │   │   ├── authController.js
+│   │   │   ├── auctionController.js
+│   │   │   ├── bidController.js    # Transactional bid placement
+│   │   │   ├── userController.js   # Watchlist, My Listings, My Bids, Won Auctions
+│   │   │   └── adminController.js  # Approve/remove listings, block/unblock users
+│   │   ├── middleware/
+│   │   │   ├── authMiddleware.js
+│   │   │   ├── uploadMiddleware.js
+│   │   │   ├── validateMiddleware.js
+│   │   │   └── errorMiddleware.js
+│   │   ├── models/
+│   │   │   ├── User.js
+│   │   │   ├── Auction.js
+│   │   │   └── Bid.js
+│   │   ├── routes/
+│   │   │   ├── authRoutes.js
+│   │   │   ├── auctionRoutes.js
+│   │   │   ├── bidRoutes.js
+│   │   │   ├── userRoutes.js
+│   │   │   └── adminRoutes.js
+│   │   ├── seed/seed.js            # Sample users, auctions, bids
+│   │   ├── services/auctionCloser.js
+│   │   ├── socket/socket.js
+│   │   └── utils/bidRules.js       # Pure bid rule validation
+│   └── tests/
+│       ├── bidRules.test.js        # Unit tests for bid rules
+│       ├── api.test.js             # Auth, listings, bidding, dashboard, admin tests
+│       └── concurrentBids.test.js  # Simultaneous bidding transaction tests
+├── frontend/
+│   ├── .env.example
+│   ├── vercel.json                 # SPA rewrite rules for Vercel
+│   ├── index.html
+│   ├── package.json
+│   └── src/
+│       ├── api/                    # Axios instance & Socket.IO client
+│       ├── components/             # Navbar, AuctionCard, Countdown, PriceChart, StateBox
+│       ├── constants/              # Categories & currency formatter
+│       ├── context/                # AuthContext & ThemeContext (Light/Dark)
+│       └── pages/                  # Browse, Detail, Create Listing, Dashboard, Admin, Auth
+├── render.yaml
+└── README.md
 ```
 
-Keep the password in the process environment only; do not commit it to source control. For production bidding, the MongoDB connection must use a replica set.
+---
 
-To exercise the live API, start the backend with `NODE_ENV=production`, then in another terminal set the same admin credentials and the API origin and run:
+## Local Setup
 
-```powershell
-$env:BIDAURA_ADMIN_EMAIL = "admin@example.com"
-$env:BIDAURA_ADMIN_PASSWORD = "<the configured password>"
-$env:SMOKE_API_URL = "https://your-backend.example.com"
-npm run smoke:production
-```
+### 1. Backend
 
-The smoke test checks database readiness, category bid histories, admin/JWT access, registration, listing, self-bid rejection, transactional bid persistence, and watchlist behavior. It creates temporary test accounts and a listing, then removes them.
-
-## API overview
-
-| Method | Path | Access | Purpose |
-|---|---|---|---|
-| `POST` | `/api/auth/register` | Public | Create a regular account |
-| `POST` | `/api/auth/login` | Public | Sign in |
-| `GET` | `/api/auth/profile` | Signed in | Read the current profile |
-| `GET` | `/api/auctions` | Public | Browse auctions; supports `status`, `search`, `page`, `limit` |
-| `GET` | `/api/auctions/mine` | Signed in | Get the current user's listings |
-| `POST` | `/api/auctions` | Signed in | Create a listing |
-| `GET` | `/api/auctions/:id` | Public | Read a lot |
-| `GET` | `/api/bids/auction/:auctionId` | Public | Read the latest bid history |
-| `POST` | `/api/bids` | Signed in | Place a bid through the REST API |
-| `GET` | `/api/bids/mine` | Signed in | Read paginated personal bid history; total is in `X-Total-Count` |
-| `GET` | `/api/watchlist` | Signed in | Read the current user's saved auctions |
-| `POST` | `/api/watchlist` | Signed in | Save an auction to the current user's watchlist |
-| `DELETE` | `/api/watchlist/:auctionId` | Signed in | Remove an auction from the current user's watchlist |
-| `GET` | `/api/admin/users` | Admin | Review registered accounts |
-| `DELETE` | `/api/admin/auction/:id` | Admin | Remove a lot while preserving bid history |
-| `GET` | `/health` | Public | Check database readiness |
-
-Protected HTTP routes use `Authorization: Bearer <token>`. Socket.IO accepts a JWT in the connection `auth.token` field. Clients join a public `join_auction` room for updates; `place_bid` requires an authenticated socket and returns an acknowledgement. Bidder IDs supplied by clients are not used to determine identity.
-
-## Deploy
-
-The Render blueprint is in `render.yaml`. Set `MONGO_URI` and `JWT_SECRET` in the backend service environment; the blueprint deliberately leaves the JWT secret unsynced so no deployment secret is committed in source. Use a fresh strong secret and rotate any secret that has previously been exposed. HTTP and Socket.IO CORS allow browser requests from any origin, without credentialed cookies; protected endpoints still require bearer-token authentication.
-
-The production MongoDB URI must point to a replica set. Do not use the single-process development fallback for multi-instance deployment. Configure MongoDB network access and a least-privilege database user for the backend.
-
-## Checks
-
-```sh
+```bash
 cd backend
-npm test
-
-cd ../frontend
-npm run lint
-npm run build
+npm install
 ```
 
-Backend unit tests cover bid validation. The production smoke test additionally requires a running backend and configured MongoDB replica set.
+Copy `backend/.env.example` to `backend/.env` and fill in your credentials:
+
+```env
+PORT=5000
+NODE_ENV=development
+CLIENT_URL=http://localhost:5173
+MONGO_URI=mongodb+srv://<username>:<password>@cluster.mongodb.net/
+MONGO_DB_NAME=online_auction_system
+JWT_SECRET=your_long_random_secret
+JWT_EXPIRES_IN=7d
+CLOUDINARY_CLOUD_NAME=your_cloud_name
+CLOUDINARY_API_KEY=your_api_key
+CLOUDINARY_API_SECRET=your_api_secret
+```
+
+Seed sample data and start the server:
+
+```bash
+npm run seed
+npm run dev
+```
+
+Seeded accounts:
+- **Admin:** `admin@aurelia.test` / `Password123!`
+- **Seller:** `seller@aurelia.test` / `Password123!`
+- **Bidder:** `bidder@aurelia.test` / `Password123!`
+
+### 2. Frontend
+
+```bash
+cd frontend
+npm install
+```
+
+Copy `frontend/.env.example` to `frontend/.env`:
+
+```env
+VITE_API_URL=http://localhost:5000/api
+VITE_SOCKET_URL=http://localhost:5000
+```
+
+Start the Vite dev server:
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:5173`.
+
+---
+
+## Running Automated Tests
+
+From `backend/`:
+
+```bash
+npm test
+```
+
+Test suites included:
+1. `tests/bidRules.test.js` — Unit tests for server-side bidding rules (self-bid, end time, minimum increment, auction status).
+2. `tests/api.test.js` — Supertest integration tests for Auth, Listings, Admin moderation, Bidding, Watchlist, Dashboard, and automatic closing.
+3. `tests/concurrentBids.test.js` — Concurrent test sending simultaneous bids from two users to verify MongoDB transaction consistency.
+
+*(API and concurrency tests run against the `online_auction_system_test` database on your MongoDB Atlas cluster and clean up after running.)*
+
+---
+
+## API Reference
+
+### Health & Auth
+- `GET /api/health` — Server health check
+- `POST /api/auth/register` — Register a user (`role` is always `'user'`)
+- `POST /api/auth/login` — Authenticate and receive JWT
+- `POST /api/auth/logout` — Protected logout endpoint
+- `GET /api/auth/me` — Get currently signed-in user
+
+### Auctions & Bidding
+- `GET /api/auctions/categories` — List valid auction categories
+- `GET /api/auctions` — Browse approved auctions (`search`, `category`, `status`, `sort`, `page`, `limit`)
+- `GET /api/auctions/:id` — Get single auction details (auto-closes if expired)
+- `POST /api/auctions` — Create listing (`multipart/form-data`, up to 4 images in field `images`)
+- `GET /api/auctions/:id/bids` — Get bid history for an auction
+- `POST /api/auctions/:id/bids` — Place bid inside a MongoDB transaction
+
+### User Dashboard (Protected)
+- `GET /api/users/watchlist` — User's saved auctions
+- `POST /api/users/watchlist/:auctionId` — Toggle auction in watchlist
+- `GET /api/users/my-listings` — Auctions created by the user
+- `GET /api/users/my-bids` — Auctions the user has bid on with highest bid status
+- `GET /api/users/won-auctions` — Closed auctions won by the user
+
+### Admin (Protected + `admin` role)
+- `GET /api/admin/listings?status=pending|active|ended|removed|all` — View listings for moderation
+- `PATCH /api/admin/listings/:id/approve` — Approve a pending listing
+- `PATCH /api/admin/listings/:id/remove` — Remove a listing (and delete Cloudinary images)
+- `GET /api/admin/users` — List all users
+- `PATCH /api/admin/users/:id/block` — Block or unblock a user
+
+### Socket.IO Events
+- Connection requires JWT via `auth: { token }`.
+- Client emits: `auction:join` (`auctionId`), `auction:leave` (`auctionId`).
+- Server emits to room `auction:<id>`: `bid:new`, `auction:closed`.
+
+---
+
+## Deployment Guide (Render + Vercel)
+
+### 1. Deploy Backend on Render
+1. Push your repository to GitHub.
+2. In Render, create a new **Web Service** (or use `render.yaml` via Blueprint).
+3. Configure:
+   - **Root Directory:** `backend`
+   - **Build Command:** `npm install`
+   - **Start Command:** `npm start`
+   - **Health Check Path:** `/api/health`
+4. Add Environment Variables in Render:
+   - `NODE_ENV=production`
+   - `MONGO_URI=<your MongoDB Atlas URI>`
+   - `MONGO_DB_NAME=online_auction_system`
+   - `JWT_SECRET=<strong random secret>`
+   - `CLIENT_URL=https://your-vercel-app.vercel.app`
+   - `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`
+5. Deploy and note your Render URL (e.g., `https://auction-system-backend.onrender.com`).
+
+### 2. Deploy Frontend on Vercel
+1. In Vercel, import the same GitHub repository.
+2. Configure:
+   - **Root Directory:** `frontend`
+   - **Framework Preset:** `Vite`
+   - **Build Command:** `npm run build`
+   - **Output Directory:** `dist`
+3. Add Environment Variables in Vercel:
+   - `VITE_API_URL=https://auction-system-backend.onrender.com/api`
+   - `VITE_SOCKET_URL=https://auction-system-backend.onrender.com`
+4. Deploy. `frontend/vercel.json` handles React Router refreshes automatically.
+5. Update `CLIENT_URL` on Render to match your exact Vercel URL (`https://...vercel.app`) and redeploy if needed.
